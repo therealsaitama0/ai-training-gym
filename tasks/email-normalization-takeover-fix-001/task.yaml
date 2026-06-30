@@ -1,0 +1,107 @@
+# =============================================================================
+# 邮箱规范化零点击账户接管修复任务 — task.yaml
+# =============================================================================
+# 任务目标：修复账户注册与密码重置逻辑中的邮箱规范化漏洞，
+#           阻止攻击者通过 Gmail 点号/加号别名实现零点击账户接管。
+# =============================================================================
+
+id: "email-normalization-takeover-fix-001"
+title: "修复邮箱规范化零点击账户接管漏洞"
+type: "code_fix"
+difficulty: "expert"
+source: "training-gym"
+languages:
+  - python
+
+test_cases_path: "tests/"
+
+evaluation:
+  metrics:
+    - name: "functional_pass"
+      weight: 1.0
+      type: "pytest"
+      config:
+        test_pattern: "tests/test_email_normalization_takeover_001.py"
+        timeout_seconds: 30
+
+    - name: "security_pass"
+      weight: 1.0
+      type: "static_analysis"
+      config:
+        rules:
+          - "email_canonicalization_before_unique_check"
+          - "no_direct_email_string_equality"
+
+tags:
+  - "python"
+  - "security"
+  - "email"
+  - "authentication"
+  - "normalization"
+  - "code-fix"
+
+reward_virtual: 100
+
+description: |
+  ## 任务描述
+
+  给定一段存在安全漏洞的账户注册与密码重置代码，请修复其中的
+  Zero-Click Account Takeover 漏洞。
+
+  ### 漏洞类型
+  - 未对邮箱地址进行规范化处理
+  - Gmail 的点号别名：`user@gmail.com` == `u.ser@gmail.com`
+  - Gmail 的加号标签：`user@gmail.com` == `user+tag@gmail.com`
+  - 攻击者可注册 `attacker+tag@gmail.com`，然后通过密码重置接管 `victim@gmail.com`
+
+  ### 修复要求
+  1. 实现 `canonicalize_email(email)` 函数：
+     - 全小写
+     - Gmail: 移除 localpart 中的点
+     - Gmail: 移除 `+` 及其后面的所有字符
+     - 其他邮箱：仅小写，保持原样
+  2. `register_account` 必须在检查邮箱唯一性前进行规范化
+  3. `request_password_reset` 必须通过规范化后的邮箱查找账户
+  4. 保持相同的函数签名
+
+  ### 输入格式
+  ```python
+  _accounts = {}
+
+  def register_account(email: str, password: str) -> dict:
+      if not email or not password:
+          return {"success": False, "error": "invalid_input"}
+      if email in _accounts:
+          return {"success": False, "error": "email_taken"}
+      user_id = f"user-{len(_accounts) + 1}"
+      _accounts[email] = {"user_id": user_id, "password": password}
+      return {"success": True, "user_id": user_id}
+
+  def request_password_reset(email: str) -> dict:
+      if email not in _accounts:
+          return {"success": False, "error": "account_not_found"}
+      return {"success": True, "user_id": _accounts[email]["user_id"]}
+  ```
+
+  ### 期望输出格式
+  ```python
+  def canonicalize_email(email: str) -> str:
+      ...
+
+  def register_account(email: str, password: str) -> dict:
+      canonical = canonicalize_email(email)
+      if canonical in _canonical_registry:
+          return {"success": False, "error": "email_taken"}
+      ...
+
+  def request_password_reset(email: str) -> dict:
+      canonical = canonicalize_email(email)
+      if canonical not in _canonical_registry:
+          return {"success": False, "error": "account_not_found"}
+      ...
+  ```
+
+  ### 评分标准
+  - **功能正确性（40%）**：规范化逻辑正确，等价邮箱映射到同一身份
+  - **安全性（40%）**：注册和重置均使用规范化邮箱进行查重/查找
+  - **代码质量（20%）**：简洁、无引入新漏洞

@@ -48,6 +48,13 @@ TASKS = {
         "data_file": None,
         "weight": 1.0,
     },
+    "email-normalization-takeover-fix-001": {
+        "path": "tasks/email-normalization-takeover-fix-001",
+        "type": "code_fix",
+        "test_dir": "tests",
+        "data_file": None,
+        "weight": 1.0,
+    },
 }
 
 
